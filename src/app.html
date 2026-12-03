@@ -155,6 +155,21 @@ h1,h2,h3{font-family:var(--display);font-weight:700;margin:0;text-wrap:balance;l
 .abox .ax{font-size:11px;color:var(--gold);margin-bottom:4px}
 .abox .bar{width:100%;height:5px}
 .tierhead,.tierrow{display:grid;grid-template-columns:70px 1fr 1fr;gap:8px;align-items:center}
+#f-tiers-wrap:has(#f-unit option[value="__custom"]:checked) .tierhead,#f-tiers-wrap:has(#f-unit option[value="__custom"]:checked) .tierrow{grid-template-columns:1.3fr 1fr 1fr}
+.tome .label.sub{color:var(--gold);margin-top:4px}
+.tome .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+.tskill{border:1px solid var(--line);background:var(--panel)}
+.tskill+.tskill{border-top:0}
+.tskill>summary{list-style:none;display:flex;align-items:center;gap:12px;padding:10px 12px;cursor:pointer;min-height:52px}
+.tskill>summary::-webkit-details-marker{display:none}
+.tskill .mm{flex:1;min-width:0;display:flex;flex-direction:column}
+.tskill .mm span{font-size:13px;color:var(--muted)}
+.tskill .chev{width:18px;height:18px;color:var(--gold);transition:transform .2s;flex:none}
+.tskill[open] .chev{transform:rotate(180deg)}
+.tome .tskill:not([open]) .chev{transform:none}
+.tskill .tbody{display:flex;flex-direction:column;gap:10px;padding:0 12px 14px}
+.tskill .stat{background:var(--inset)}
+.tskill .list>div{background:var(--inset)}
 .tierrow input{width:100%;min-height:44px;padding:8px 10px;background:var(--inset);border:1px solid var(--line-hi);border-radius:2px;font-size:16px}
 
 .quest.dim{opacity:.45;filter:saturate(.4)}
@@ -3478,10 +3493,13 @@ function baseXP(t, val){ if(!val) return 0; if(t.type==='once') return t.xp; if(
 function possibleXP(t){ if(t.type==='once') return t.xp; if(t.type==='tiers') return Math.max(0, ...t.tiers.map(x=>x.xp)); return Math.floor((t.target||t.unit)/t.unit)*t.xp; }
 function unitOf(t){ return t.type==='timed' ? 'min' : t.type==='tiers' ? t.unit : null; }
 function tierLabel(t, amt){
+  const named = (t.tiers||[]).find(x=>x.amt===amt && x.name); if(named) return named.name;
   if(t.unit==='min'){ if(amt<60) return `${amt} min`; if(amt%30) return fmtMin(amt); const h = amt/60; return h===1 ? '1 hour' : Number.isInteger(h) ? `${h} hours` : `${Math.floor(h)}\u00bd hours`; }
   return `${amt} ${t.unit}`;
 }
-function qtyText(u, n){ return u==='min' ? fmtMin(n) : `${fmt(n)} ${u}`; }
+function qtyText(u, n){ return u==='min' ? fmtMin(n) : `${fmt(n)} ${esc(u)}`; }
+const UNIT_PRESETS = [['min','Minutes'],['pages','Pages'],['reps','Reps'],['miles','Miles'],['km','Kilometers'],['sets','Sets']];
+const unitTitle = u => u==='min' ? 'Time trained' : (UNIT_PRESETS.find(x=>x[0]===u)||[])[1] || (u.charAt(0).toUpperCase()+u.slice(1));
 const abilityOf = sid => (state.skills.find(s=>s.id===sid)||{}).ability || (state.goneSkills||{})[sid] || 'WIS';
 function cfgAt(t, k){ if(t.hist) for(const h of t.hist) if(k < h.until) return Object.assign({}, t, h); return t; }
 function isActive(t, k){ return (t.created||'0000') <= k && (!t.retired || k < t.retired); }
@@ -3969,11 +3987,48 @@ function viewTrophies(){
   <div class="achs">${achs}</div>`;
 }
 
+let tomeOpen = false; const tomeSkills = new Set();
+function tomeHTML(){
+  const qs = {}; let activeDays = 0, best = ['', 0];
+  for(const k in R.days){ const d = R.days[k]; if(d.xp > 0){ activeDays++; if(d.xp > best[1]) best = [k, d.xp]; }
+    for(const id in d.items){ const it = d.items[id]; if(!it.val) continue;
+      const q = qs[id] || (qs[id] = {n:0, amt:0, xp:0, first:k, last:k, top:0, days:new Set()});
+      q.n++; q.amt += it.val; q.xp += it.xp; if(k < q.first) q.first = k; if(k > q.last) q.last = k; q.top = Math.max(q.top, it.val); } }
+  const units = {};
+  for(const t of state.tasks){ const u = unitOf(t), q = qs[t.id]; if(u && q) units[u] = (units[u]||0) + q.amt; }
+  const amtText = (u, n)=> u==='min' ? fmtMin(n) : fmt(n);
+  const stat = (v, l)=>`<div class="stat"><b class="num">${v}</b><span>${l}</span></div>`;
+  const shortDate = k => k ? `${MON[parseKey(k).getMonth()]} ${parseKey(k).getDate()}, ${parseKey(k).getFullYear()}` : '—';
+  const unitRows = Object.keys(units).sort((a,b)=>a==='min'?-1:b==='min'?1:0).map(u=>stat(amtText(u, units[u]), esc(unitTitle(u)))).join('');
+  const skillBlock = s=>{
+    const L = R.skills[s.id] || levelInfo(0), tasks = state.tasks.filter(t=>t.skill===s.id && !t.deleted);
+    const days = new Set(); let first = '', last = '';
+    for(const t of tasks){ const q = qs[t.id]; if(!q) continue; if(!first || q.first < first) first = q.first; if(q.last > last) last = q.last; }
+    for(const k in R.days) if(tasks.some(t=>(R.days[k].items[t.id]||{}).val > 0)) days.add(k);
+    const su = {}; for(const t of tasks){ const u = unitOf(t), q = qs[t.id]; if(u && q) su[u] = (su[u]||0) + q.amt; }
+    const qrows = tasks.map(t=>{ const q = qs[t.id], u = unitOf(t);
+      const detail = !q ? 'Not done yet' : `${q.n}×${u ? ' · '+qtyText(u, q.amt)+' total · best '+qtyText(u, q.top) : ''} · best streak ${R.best[t.id]||0} · last ${esc(shortDate(q.last))}`;
+      return `<div><span>${esc(t.name)}${t.retired?' <span class="muted">(retired)</span>':''}<br><span class="muted" style="font-size:13px">${detail}</span></span><b class="num" style="color:var(--gold)">${fmt(q?q.xp:0)} XP</b></div>`; }).join('');
+    const open = tomeSkills.has(s.id);
+    return `<details class="tskill" data-sid="${esc(s.id)}" ${open?'open':''}><summary><div class="sigil">${svg(s.icon)}</div><div class="mm"><b>${esc(s.name)}</b><span>Level ${L.level} · completed ${fmt(L.count)} time${L.count===1?'':'s'}</span></div>${svg('chevron','class="chev"')}</summary>
+      <div class="tbody"><div class="stats">${stat(fmt(L.total), 'Total XP')}${stat(fmt(L.count), 'Times completed')}${stat(fmt(days.size), 'Days trained')}${Object.keys(su).map(u=>stat(amtText(u, su[u]), esc(unitTitle(u)))).join('')}${stat(L.streak, 'Current streak')}${stat(L.best, 'Best streak')}${stat(esc(shortDate(first)), 'First logged')}${stat(esc(shortDate(last)), 'Last logged')}</div>
+      ${qrows ? `<div class="list">${qrows}</div>` : '<p class="hint" style="margin:0">No quests for this skill yet.</p>'}</div></details>`;
+  };
+  return `<details class="mycard tome" id="tome" ${tomeOpen?'open':''}><summary><span class="sectitle">Tome of Records</span><span class="seccount">${fmt(activeDays)} day${activeDays===1?'':'s'} recorded</span>${svg('chevron','class="chev"')}</summary>
+  <div class="mybody">
+    <div class="label sub">Overall</div>
+    <div class="stats">${stat(fmt(R.c.quests), 'Quests completed')}${stat(fmt(activeDays), 'Days active')}${stat(fmt(R.c.sideDone), 'Side quests done')}${stat(fmt(R.c.perfect), 'Perfect days')}${stat(fmt(R.c.medals.gold)+' · '+fmt(R.c.medals.silver)+' · '+fmt(R.c.medals.bronze), 'Gold · silver · bronze days')}${stat(fmt(R.c.bestDayRun), 'Most days in a row')}${stat(best[1] ? fmt(best[1])+' XP' : '—', best[0] ? 'Best day · '+esc(shortDate(best[0])) : 'Best day')}${stat(activeDays ? fmt(Math.round(R.char.total/activeDays))+' XP' : '—', 'Average active day')}</div>
+    ${unitRows ? `<div class="label sub">Totals</div><div class="stats">${unitRows}</div>` : ''}
+    <div class="label sub">Skills</div>
+    <div>${state.skills.map(skillBlock).join('') || '<p class="hint">No skills yet.</p>'}</div>
+    <p class="hint" style="margin:0;text-align:center">Tap a skill to see each of its quests.</p>
+  </div></details>`;
+}
 function viewHero(){
   const p = state.profile, T = titleDefs(R), cur = currentTitle(R);
   const totalTime = Object.values(R.skills).reduce((a,s)=>a+s.minutes,0);
   const skillRows = state.skills.map(s=>`<div class="mrow"><div class="sigil">${svg(s.icon)}</div><div class="mm"><b>${esc(s.name)}</b><span>${esc(ABILITY_NAME[s.ability]||'')} · ${state.tasks.filter(t=>t.skill===s.id && !t.retired).length} active quest(s)</span></div><button class="btn" data-act="edit-skill" data-id="${s.id}">Edit</button></div>`).join('');
-  const questRows = state.tasks.filter(t=>!t.deleted).map(t=>`<div class="mrow ${t.retired?'retired':''}"><div class="sigil">${svg(skillById(t.skill).icon)}</div><div class="mm"><b>${esc(t.name)}</b><span>${t.type==='once' ? `${t.xp} XP, once a day` : t.type==='tiers' ? t.tiers.map(x=>`${tierLabel(t,x.amt)}: ${x.xp} XP`).join(' · ') : `${t.xp} XP per ${t.unit} min · goal ${fmtMin(t.target)}`}${isWeekly(t)?' · weekly, '+perWeek(t)+'× a week':''}${isSide(t)?' · side quest'+(R.sideDone[t.id]?' (done)':''):''}${t.oneOf?' · '+(GROUP_NAME[t.oneOf]||t.oneOf).toLowerCase():''}${t.retired?' · retired':''}</span></div><button class="btn" data-act="edit-task" data-id="${t.id}">Edit</button></div>`).join('');
+  const questRows = state.tasks.filter(t=>!t.deleted).map(t=>`<div class="mrow ${t.retired?'retired':''}"><div class="sigil">${svg(skillById(t.skill).icon)}</div><div class="mm"><b>${esc(t.name)}</b><span>${t.type==='once' ? `${t.xp} XP, once a day` : t.type==='tiers' ? t.tiers.map(x=>`${esc(tierLabel(t,x.amt))}: ${x.xp} XP`).join(' · ') : `${t.xp} XP per ${t.unit} min · goal ${fmtMin(t.target)}`}${isWeekly(t)?' · weekly, '+perWeek(t)+'× a week':''}${isSide(t)?' · side quest'+(R.sideDone[t.id]?' (done)':''):''}${t.oneOf?' · '+(GROUP_NAME[t.oneOf]||t.oneOf).toLowerCase():''}${t.retired?' · retired':''}</span></div><button class="btn" data-act="edit-task" data-id="${t.id}">Edit</button></div>`).join('');
   return `<section class="frame gold profile"><div class="in">
     ${portraitHTML()}
     <label class="btn gold" for="f-photo">Change portrait</label>
@@ -3988,6 +4043,7 @@ function viewHero(){
     <div class="stat"><b class="num">${fmtMin(totalTime)}</b><span>Time trained</span></div>
     <div class="stat"><b class="num">${R.c.bestStreak}</b><span>Longest streak</span></div>
   </div>
+  ${tomeHTML()}
   <div class="rule">Quests</div>
   <div class="mlist">${questRows}</div>
   <button class="btn primary block" data-act="new-task">Add a quest</button>
@@ -4263,6 +4319,8 @@ function render(){
   const cd = $('#conds'); if(cd) cd.addEventListener('toggle', ()=>{ condOpen = cd.open; });
   const jd = $('#journal'); if(jd) jd.addEventListener('toggle', ()=>{ journalOpen = jd.open; });
   const mc = $('#mycard'); if(mc) mc.addEventListener('toggle', ()=>{ myCardOpen = mc.open; });
+  const tm = $('#tome'); if(tm) tm.addEventListener('toggle', ()=>{ tomeOpen = tm.open; });
+  document.querySelectorAll('.tskill').forEach(d=>d.addEventListener('toggle', ()=>{ if(d.open) tomeSkills.add(d.dataset.sid); else tomeSkills.delete(d.dataset.sid); }));
   const jt = $('#f-journal');
   if(jt){ let jtimer = null; const day = viewDate;
     jt.addEventListener('input', ()=>{ state.journal = state.journal || {}; const v = jt.value.slice(0,1000); if(v.trim()) state.journal[day] = v; else delete state.journal[day];
@@ -4396,7 +4454,8 @@ function taskSheet(id, preset){
   const tiers = t.type==='tiers' ? t.tiers.map(x=>({...x})) : GUITAR_TIERS();
   const unit = t.type==='tiers' ? t.unit : 'min';
   const opts = state.skills.map(s=>`<option value="${s.id}" ${s.id===t.skill?'selected':''}>${esc(s.name)} · ${ABILITY_NAME[s.ability]}</option>`).join('') + `<option value="__new" ${!state.skills.length?'selected':''}>+ New skill…</option>`;
-  const tierRow = i => `<div class="tierrow"><span class="label">Bubble ${i+1}</span>
+  const custom = !UNIT_PRESETS.some(x=>x[0]===unit);
+  const tierRow = i => `<div class="tierrow"><span class="label f-tlab">Bubble ${i+1}</span><input class="f-tn" id="f-tn${i}" maxlength="24" value="${esc(tiers[i]&&tiers[i].name||'')}" aria-label="Bubble ${i+1} name" placeholder="Name">
       <input id="f-amt${i}" type="number" inputmode="numeric" min="1" value="${tiers[i]?tiers[i].amt:''}" aria-label="Bubble ${i+1} amount" placeholder="Amount">
       <input id="f-xp${i}" type="number" inputmode="numeric" min="1" value="${tiers[i]?tiers[i].xp:''}" aria-label="Bubble ${i+1} XP" placeholder="XP"></div>`;
   openSheet(`<h2>${id ? (isSide(t)?'Edit side quest':'Edit quest') : (preset==='side'?'New side quest':preset==='weekly'?'New weekly quest':'New quest')}</h2>
@@ -4416,8 +4475,10 @@ function taskSheet(id, preset){
     <div class="field" id="f-once-wrap"><label for="f-txp">XP when done</label><input id="f-txp" type="number" inputmode="numeric" min="1" step="5" value="${t.xp||30}"></div>
     <div id="f-tiers-wrap" style="display:flex;flex-direction:column;gap:10px">
       <div class="field"><label for="f-unit">Measured in</label><select id="f-unit">
-        ${[['min','Minutes'],['pages','Pages'],['reps','Reps'],['miles','Miles'],['km','Kilometers'],['sets','Sets']].map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}</select></div>
-      <div class="tierhead"><span></span><span class="label">Amount</span><span class="label">XP</span></div>
+        ${UNIT_PRESETS.map(([v,l])=>`<option value="${v}" ${v===unit?'selected':''}>${l}</option>`).join('')}<option value="__custom" ${custom?'selected':''}>Custom…</option></select></div>
+      <div class="field" id="f-cunit-wrap"><label for="f-cunit">Custom unit</label><input id="f-cunit" maxlength="20" value="${custom?esc(unit):''}" placeholder="e.g. brushes, glasses, chapters" autocomplete="off">
+        <span class="hint">Give each bubble a name if you like, such as Morning and Night. Tapping a bubble also counts the smaller ones before it.</span></div>
+      <div class="tierhead"><span class="label" id="f-tnhead"></span><span class="label">Amount</span><span class="label">XP</span></div>
       ${[0,1,2].map(tierRow).join('')}
       <span class="hint">Tap a bubble to log it, tap it again to clear it. The biggest bubble is the most XP the quest gives in a day. Leave bubble 3 empty if you only want two.</span>
     </div>
@@ -4432,6 +4493,8 @@ function taskSheet(id, preset){
       q('#f-tiers').setAttribute('aria-pressed', type==='tiers');
       q('#f-once-wrap').hidden = type!=='once';
       q('#f-tiers-wrap').hidden = type!=='tiers';
+      { const cu = q('#f-unit').value==='__custom'; q('#f-cunit-wrap').hidden = !cu; q('#f-tnhead').textContent = cu ? 'Name' : '';
+        root.querySelectorAll('.f-tn').forEach(x=>x.hidden=!cu); root.querySelectorAll('.f-tlab').forEach(x=>x.hidden=cu); }
       q('#f-newskill-wrap').hidden = q('#f-tskill').value !== '__new';
       q('#f-daily').setAttribute('aria-pressed', cadence==='daily');
       q('#f-weekly').setAttribute('aria-pressed', cadence==='weekly');
@@ -4453,6 +4516,7 @@ function taskSheet(id, preset){
     q('#f-once').onclick = ()=>{ type='once'; sync(); };
     q('#f-tiers').onclick = ()=>{ type='tiers'; sync(); };
     q('#f-tskill').onchange = sync;
+    q('#f-unit').onchange = sync;
     wireIcons(root, i=>icon=i);
     q('#f-cancel').onclick = closeSheet;
     const ret = q('#f-retire');
@@ -4467,10 +4531,12 @@ function taskSheet(id, preset){
       let fields;
       if(type==='once'){ fields = {type:'once', xp: Math.max(1, parseInt(q('#f-txp').value,10)||0)}; }
       else {
-        const list = [0,1,2].map(i=>({amt:parseInt(q('#f-amt'+i).value,10), xp:parseInt(q('#f-xp'+i).value,10)})).filter(x=>x.amt>0 && x.xp>0).sort((a,b)=>a.amt-b.amt);
+        const cu = q('#f-unit').value==='__custom', unitV = cu ? q('#f-cunit').value.trim().replace(/\s+/g,' ').slice(0,20) : q('#f-unit').value;
+        if(cu && !unitV) return fail('Name your custom unit, such as brushes or glasses.');
+        const list = [0,1,2].map(i=>{ const x = {amt:parseInt(q('#f-amt'+i).value,10), xp:parseInt(q('#f-xp'+i).value,10)}; const nm = cu ? q('#f-tn'+i).value.trim().slice(0,24) : ''; if(nm) x.name = nm; return x; }).filter(x=>x.amt>0 && x.xp>0).sort((a,b)=>a.amt-b.amt);
         if(!list.length) return fail('Fill in at least one bubble with an amount and XP.');
         if(new Set(list.map(x=>x.amt)).size !== list.length) return fail('Each bubble needs a different amount.');
-        fields = {type:'tiers', unit:q('#f-unit').value, tiers:list};
+        fields = {type:'tiers', unit:unitV, tiers:list};
       }
       mutate(()=>{
         if(skill==='__new'){ const s = {id:uid('s'), name:newName, icon, ability:q('#f-newab').value, titles:[]}; s.pets = generatePets(s); state.skills.push(s); skill = s.id; companionsToast(s); }
