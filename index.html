@@ -572,7 +572,7 @@ const RULES = {
 };
 const DEMO = !!window.XP_DEMO;
 const APP_KIND = 'personal';
-const APP_VERSION = '2026.12.03-1632';
+const APP_VERSION = '2026.12.17-1700';
 const STORE_KEY = DEMO ? 'heros-ledger-demo-v1' : 'heros-ledger-v1';
 
 /* ============ Icons ============ */
@@ -724,26 +724,26 @@ chefrat: { pal:{a:[25, 8, 55], c:[350, 40, 75], d:[0, 0, 30]}, e:'#120c0a', rows
 "......wwwwwwwwww",
 "......wwwwwwwwww",
 ".......aa......."]},
-armadillo: { pal:{a:[30, 25, 48], c:[30, 25, 64], d:[30, 25, 30], x:[350, 30, 60]}, e:'#120c0a', rows:[
-".........ddddddd",
-".......ddaaaaaaa",
-".......ddaaaaaaa",
-"......daaaaaaaaa",
-".....dacacacacac",
-".....dacacacacac",
-".....daaaaaaaaaa",
-"....dacacacacaca",
-"....dacacacacaca",
-"....daaaaaaaaaaa",
-"....dacacacacaca",
-"....dacacacacaca",
-".....daaaaaaaaaa",
-"......xx.ccccccc",
-"......xx.ccccccc",
-"......x.cccceccc",
-"........cccccccc",
-"........cccccccc",
-".......dd.....dd"]},
+pangolin: { pal:{a:[30, 42, 48], c:[22, 45, 28], d:[18, 32, 68]}, e:'#120c0a', rows:[
+"............aaaaaaaa............",
+"..........accaaccaacca..........",
+"........accaaccaaccaacca........",
+"......aaaaaaaaaaaaaaaaaaaa......",
+".....ccaaccaaccaaccaaccaacc.....",
+"....caaccaaccaaccaaccaaccaac....",
+"...aaaaaaaaaaaaaaaaaaaaaaaaaaa..",
+"..accaaccaaccaaccaaccaaccaaccaa.",
+".ccadccaaccaaccaaccaaccaaccaacc.",
+"aaaddaaaaaaaaaaaaaaaaaaaaaaaaaa.",
+"ddeddccaaccaaccaaccaaccaaccaacca",
+"ddddddaccaaccaaccaaccaaccaaccaac",
+"ndddddddaaaaaaaaaaaaaaaaaaaaaaaa",
+".dddddddddaccaaccaaccaaccaaccaa.",
+"...ddddddddddddddddddd...ccaacca",
+"....dddd.........dddd.....aaaaa.",
+"....dddd.........dddd......aacc.",
+"....dddd.........dddd.......caa.",
+"...nnddnn.......nnddnn.......aa."]},
 mole: { pal:{a:[20, 20, 30], c:[350, 50, 70], y:[48, 95, 55], x:[55, 100, 80]}, e:'#120c0a', rows:[
 "..........yyyyyy",
 "........yyyyyyyy",
@@ -3185,7 +3185,7 @@ const CREATURES = {
   djinn:'Djinn', titan:'Titan', mindflayer:'Mind Flayer', colossus:'Colossus', elderdragon:'Elder Dragon',
   bookmouse:"Bookmouse",
   chefrat:"Chef Rat",
-  armadillo:"Armadillo",
+  pangolin:"Pangolin",
   mole:"Mole Miner",
   platypus:"Goggle Platypus",
   raccoon:"Thrifty Raccoon",
@@ -3235,7 +3235,7 @@ const CREATURES = {
   oni:"Oni",
 };
 const TIER_POOLS = [
-  ['hound','fox','hare','slime','bat','mandrake','owl','finch','frog','lizard','mimic','goblin','rockgolem','butterfly','wisp','jackalope','bookmouse','chefrat','armadillo','mole','platypus','raccoon','hedgehog','sheep','piggybank','rubberduck','rooster','axolotl','chameleon','snail','bee','koi','pufferfish'],
+  ['hound','fox','hare','slime','bat','mandrake','owl','finch','frog','lizard','mimic','goblin','rockgolem','butterfly','wisp','jackalope','bookmouse','chefrat','pangolin','mole','platypus','raccoon','hedgehog','sheep','piggybank','rubberduck','rooster','axolotl','chameleon','snail','bee','koi','pufferfish'],
   ['nightmare','turtle','waterelemental','beholder','kingslime','phoenix','treant','golem','boa','gargoyle','minotaur','wyvern','unicorn','octowizard','lion','werewolf','naga','phantom','panther','hikerbear','rhino','hippo','kangaroo','bulldog','elephant','giraffe','tiger','sloth','monkey','pelican','croc','mantis','spider','dragonfly','stagbeetle','penguin'],
   ['pegasus','kitsune','leviathan','vampire','emperorslime','thunderbird','elk','reddragon','griffin','qilin','tortoise','wingedeye','kraken','kingape','hermitcrab','sphinx','fenrir','djinn','titan','mindflayer','colossus','elderdragon','mermaid','centaur','hydra','cerberus','cyclops','fairy','dwarf','gnome','leprechaun','yeti','baku','tengu','sauropod','lochness','kaiju','oni'],
 ];
@@ -3266,7 +3266,7 @@ const THEMES = [
 const CREATURE_MATCH = [
   ["bookmouse", 0, /read|book|study|novel|librar/],
   ["chefrat", 0, /cook|bak|chef|meal|kitchen|recipe|food/],
-  ["armadillo", 0, /health|immun|vitamin|recover|resilien|doctor/],
+  ["pangolin", 0, /health|immun|vitamin|recover|resilien|doctor/],
   ["mole", 0, /work|job|focus|career|dig|deep/],
   ["platypus", 0, /swim|pool|lap|water|div/],
   ["raccoon", 0, /money|save|budget|thrift|frugal|coupon/],
@@ -3347,6 +3347,7 @@ function generatePets(skill, salt){
 }
 // A skill's three companions: its own saved set, the starter set for the built-in skills, or a generated set.
 function skillTrio(s){
+  if(Array.isArray(s.pets)) for(const p of s.pets) if(p && p.sprite==='armadillo'){ p.sprite = 'pangolin'; const fix = t => String(t||'').replace(/\ban armadillo/g,'a pangolin').replace(/\bAn armadillo/g,'A pangolin').replace(/Armadillo/g,'Pangolin').replace(/armadillo/g,'pangolin'); p.name = fix(p.name); p.desc = fix(p.desc); }   // the armadillo became a pangolin
   if(s.id==='reading' && Array.isArray(s.pets) && s.pets[2] && s.pets[2].sprite==='lich'){ s.pets[2].sprite = 'wisp'; s.pets[2].hue = 0; if(s.pets[2].name==='Lich'){ s.pets[2].name = PET_NAMES.reading[2][0]; s.pets[2].desc = PET_NAMES.reading[2][1]; } }
   if(s.id==='cinema' && Array.isArray(s.pets) && s.pets[2] && s.pets[2].sprite==='vampire'){ s.pets[2].sprite = 'penguin'; s.pets[2].hue = 0; if(s.pets[2].name==='Vampire Lord'){ s.pets[2].name = PET_NAMES.cinema[2][0]; s.pets[2].desc = PET_NAMES.cinema[2][1]; } }
   if(Array.isArray(s.pets) && s.pets.length===3) return s.pets;
