@@ -572,7 +572,7 @@ const RULES = {
 };
 const DEMO = !!window.XP_DEMO;
 const APP_KIND = 'personal';
-const APP_VERSION = '2026.12.17-1717';
+const APP_VERSION = '2026.12.17-1719';
 const STORE_KEY = DEMO ? 'heros-ledger-demo-v1' : 'heros-ledger-v1';
 
 /* ============ Icons ============ */
@@ -3348,6 +3348,7 @@ function generatePets(skill, salt){
 // A skill's three companions: its own saved set, the starter set for the built-in skills, or a generated set.
 function skillTrio(s){
   if(Array.isArray(s.pets)) for(const p of s.pets) if(p && p.sprite==='armadillo'){ p.sprite = 'pangolin'; const fix = t => String(t||'').replace(/\ban armadillo/g,'a pangolin').replace(/\bAn armadillo/g,'A pangolin').replace(/Armadillo/g,'Pangolin').replace(/armadillo/g,'pangolin'); p.name = fix(p.name); p.desc = fix(p.desc); }   // the armadillo became a pangolin
+  if(/health/i.test(s.name||'') && Array.isArray(s.pets) && s.pets[0] && s.pets[0].sprite==='pangolin' && !s.pets[0].sturdyName){ s.pets[0].name = 'Sturdy Pangolin'; s.pets[0].sturdyName = true; }
   if(s.id==='reading' && Array.isArray(s.pets) && s.pets[2] && s.pets[2].sprite==='lich'){ s.pets[2].sprite = 'wisp'; s.pets[2].hue = 0; if(s.pets[2].name==='Lich'){ s.pets[2].name = PET_NAMES.reading[2][0]; s.pets[2].desc = PET_NAMES.reading[2][1]; } }
   if(s.id==='cinema' && Array.isArray(s.pets) && s.pets[2] && s.pets[2].sprite==='vampire'){ s.pets[2].sprite = 'penguin'; s.pets[2].hue = 0; if(s.pets[2].name==='Vampire Lord'){ s.pets[2].name = PET_NAMES.cinema[2][0]; s.pets[2].desc = PET_NAMES.cinema[2][1]; } }
   if(Array.isArray(s.pets) && s.pets.length===3) return s.pets;
